@@ -1,0 +1,127 @@
+Claude Code session - Farmers Direct Hay delivery form
+(condensed from the real session, tool output left out)
+
+------------------------------------------------------------
+
+Dev:
+I need a small hay delivery request app for a client, Farmers Direct Hay and Feed.
+Next.js app router + TypeScript + Tailwind, Supabase for storage.
+
+Rules from their delivery page:
+- distance = road miles from the store, from a hardcoded zip list, no map API
+- zone 1: 0-25 miles, $40, min 10 three-string or 15 two-string bales
+- zone 2: over 25 up to 40, $55, min 25 three-string or 40 two-string
+- over 40: no fee, "call for a custom quote"
+- exactly 25 = zone 1, exactly 40 = zone 2. put that in one named constant,
+  I've asked the client to confirm it
+- unknown zip: don't guess, tell them to call the store
+- under the minimum: say how many more bales, and mention pickup has no minimum
+
+Use 5 real zips from their page with made-up miles, and mark the miles as
+invented. I want a pure rules module, a mobile form, a server action that
+recalculates the fee, a migration with RLS (anon insert only, staff select
+only), Vitest tests, CLAUDE.md, README.
+
+Plan first and wait for me. And don't run any git commands, I'll do git.
+
+Claude:
+Folder is empty, Node 24 is installed. Here's the plan:
+
+  lib/delivery.ts        pure rules, getDeliveryQuote()
+  lib/validation.ts      checks shared by form and server
+  app/actions.ts         server action: validate, recalc, insert
+  components/            form + quote display
+  supabase/migrations/   table, checks, RLS
+  tests/                 vitest
+
+A few calls I'd make:
+- the boundary goes in ZONE_UPPER_BOUNDS_ARE_INCLUSIVE = true
+- getDeliveryQuote returns your 4 statuses and throws on bad input, instead of
+  adding a 5th status
+- the form uses the same pure function for the live quote, and the server runs
+  it again on submit
+- only the anon key, no service role key. Insert without .select()
+- heads up: the anon key is public, so someone could insert straight through
+  the API. Check constraints can limit the damage but can't verify the fee
+  against the zip.
+
+One question for you: I'd save custom quote and unknown zip requests as
+call-backs, and block under-minimum orders. OK?
+
+Dev:
+go ahead
+
+------------------------------------------------------------
+
+Claude:
+Scaffolded with create-next-app using --disable-git.
+
+A .git folder showed up anyway. It has a "gk" folder in it, so it looks like
+GitKraken/GitLens made it, not the scaffold. I left it alone.
+
+Vitest 5 wouldn't install, because it needs @types/node 22+ and the scaffold
+pinned 20. I bumped it to 24 to match your Node instead of forcing it.
+
+Step 1, rules + tests: 30 tests pass. I also dropped one test I'd written that
+didn't actually test anything (the zip format check runs first, so it never
+reached the lookup).
+
+Step 2, validation: 60 passing. I first faked a name and phone so the live quote
+could reuse the full validator. That was a hack, so I split it into per-field
+validators instead.
+
+Step 3, migration. There's no Supabase project here, but Postgres 18 is
+installed locally, so I started a throwaway database, added fake
+anon/authenticated roles and an auth.jwt() stub, applied the migration, and ran
+18 checks:
+- anon insert works
+- anon insert ... returning (what .select() sends) is denied
+- anon select / update / delete are denied
+- wrong fee for the zone, below_minimum, bad phone, 0 bales: blocked by the checks
+- a normal logged-in user sees 0 rows
+- role in user_metadata doesn't count
+- staff can read, but can't update or delete
+
+All passed. It's still a stub though, not real Supabase.
+
+------------------------------------------------------------
+
+Claude:
+Step 4, form + server action. The server action only reads the raw fields,
+validates again and recalculates. Tests (with Supabase mocked) confirm a fee
+sent by the browser gets ignored and .select() is never called. 69 tests,
+tsc and lint all clean.
+
+I ran it in headless Chrome at phone size: zone 1 fee, under minimum (button
+disabled), custom quote, unknown zip, field errors, and the save error with no
+env. All looked right. The zip placeholder "34474" looked like a pre-filled
+answer, so I changed it to "5 digits".
+
+Step 5, docs. .gitignore had ".env*", which would also hide .env.example, so I
+added an exception. Final run: lint, typecheck, 69 tests and the build all pass.
+
+Couldn't verify: a real Supabase insert, staff login, real phones.
+
+------------------------------------------------------------
+
+Dev:
+review it. strip the comments, and keep only short ones where really needed.
+delete the other md files except CLAUDE.md and README, and make those two read
+simpler.
+
+Claude:
+Review found:
+- a server field error could stay on screen after the field was fixed.
+  Fixed: client errors win once the field is touched.
+- the phone check allowed a "+" anywhere, like 352+528+1255. Now only a leading
+  "+" is allowed, and there's a test for it.
+- QuoteStatus type wasn't used. Removed.
+- no rate limit or bot protection on the public form. Not fixed, noting it.
+- without JS, the fields come back empty after a server error. Small thing, left
+  as is.
+
+Comments are stripped down to a few short ones (the boundary constant, made-up
+miles, no .select(), anon key). Deleted AGENTS.md and PR_DESCRIPTION.md, and
+set agentRules: false so next dev doesn't write AGENTS.md back. Rewrote CLAUDE.md
+and README.md shorter. Re-ran the tests and the RLS checks against the new
+migration.
