@@ -1,9 +1,9 @@
 "use client";
 
-import { useActionState, useId, useState, startTransition, type FormEvent } from "react";
+import { useActionState, useEffect, useId, useRef, useState, startTransition, type FormEvent } from "react";
 import { submitDeliveryRequest, type SubmitState } from "@/app/actions";
 import { QuoteResult } from "@/components/QuoteResult";
-import { BALE_TYPES, isBaleType, type BaleType } from "@/lib/delivery";
+import { BALE_TYPES, isBaleType } from "@/lib/delivery";
 import { formatDollars, STORE_PHONE_DISPLAY, STORE_PHONE_TEL } from "@/lib/store";
 import {
   formatUsPhone,
@@ -13,10 +13,21 @@ import {
   type FieldName,
 } from "@/lib/validation";
 
-type Values = { name: string; phone: string; zip: string; baleType: BaleType | ""; bales: string };
+type Values = { name: string; phone: string; zip: string; baleType: string; bales: string };
 
 const EMPTY: Values = { name: "", phone: "", zip: "", baleType: "", bales: "" };
 const INITIAL_STATE: SubmitState = { status: "idle" };
+const ALL_TOUCHED = { name: true, phone: true, zip: true, baleType: true, bales: true };
+
+// the inputs are the source of truth, we just read them
+function readValues(form: HTMLFormElement): Values {
+  const data = new FormData(form);
+  const text = (key: string) => {
+    const value = data.get(key);
+    return typeof value === "string" ? value : "";
+  };
+  return { name: text("name"), phone: text("phone"), zip: text("zip"), baleType: text("baleType"), bales: text("bales") };
+}
 
 const inputClass =
   "block w-full min-h-12 rounded-lg border-2 border-stone-300 bg-white px-4 py-3 text-base text-stone-900 " +
@@ -34,6 +45,12 @@ function DeliveryRequestForm({ onReset }: { onReset: () => void }) {
   const [values, setValues] = useState<Values>(EMPTY);
   const [touched, setTouched] = useState<Partial<Record<FieldName, boolean>>>({});
   const id = useId();
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // pick up anything typed before the JS finished loading (slow phones)
+  useEffect(() => {
+    if (formRef.current) setValues(readValues(formRef.current));
+  }, []);
 
   if (state.status === "success") {
     return <SuccessMessage state={state} onReset={onReset} />;
@@ -47,15 +64,16 @@ function DeliveryRequestForm({ onReset }: { onReset: () => void }) {
   const quote = quoteFromPartialInput(values);
   const belowMinimum = quote?.status === "below_minimum";
 
-  const set = (field: keyof Values) => (value: string) =>
-    setValues((v) => ({ ...v, [field]: value }));
   const touch = (field: FieldName) => () => setTouched((t) => ({ ...t, [field]: true }));
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     // without JS the form still posts to the action
     event.preventDefault();
-    setTouched({ name: true, phone: true, zip: true, baleType: true, bales: true });
-    if (!validation.ok || belowMinimum) return;
+    const current = readValues(event.currentTarget);
+    setValues(current);
+    setTouched(ALL_TOUCHED);
+    if (!validateDeliveryRequest(current).ok) return;
+    if (quoteFromPartialInput(current)?.status === "below_minimum") return;
     const formData = new FormData(event.currentTarget);
     startTransition(() => formAction(formData));
   }
@@ -67,7 +85,14 @@ function DeliveryRequestForm({ onReset }: { onReset: () => void }) {
       : "Request delivery";
 
   return (
-    <form action={formAction} onSubmit={handleSubmit} noValidate className="space-y-6">
+    <form
+      ref={formRef}
+      action={formAction}
+      onSubmit={handleSubmit}
+      onChange={(e) => setValues(readValues(e.currentTarget))}
+      noValidate
+      className="space-y-6"
+    >
       <fieldset disabled={pending} className="space-y-5">
         <legend className="sr-only">Your details and order</legend>
 
@@ -76,8 +101,6 @@ function DeliveryRequestForm({ onReset }: { onReset: () => void }) {
           label="Name"
           name="name"
           autoComplete="name"
-          value={values.name}
-          onChange={set("name")}
           onBlur={touch("name")}
           error={errorFor("name")}
         />
@@ -90,8 +113,6 @@ function DeliveryRequestForm({ onReset }: { onReset: () => void }) {
           inputMode="tel"
           autoComplete="tel"
           placeholder="(352) 555-0123"
-          value={values.phone}
-          onChange={set("phone")}
           onBlur={touch("phone")}
           error={errorFor("phone")}
         />
@@ -105,8 +126,6 @@ function DeliveryRequestForm({ onReset }: { onReset: () => void }) {
           maxLength={5}
           pattern="[0-9]{5}"
           placeholder="5 digits"
-          value={values.zip}
-          onChange={set("zip")}
           onBlur={touch("zip")}
           error={errorFor("zip")}
         />
@@ -123,11 +142,7 @@ function DeliveryRequestForm({ onReset }: { onReset: () => void }) {
                   type="radio"
                   name="baleType"
                   value={type}
-                  checked={values.baleType === type}
-                  onChange={(e) => {
-                    if (isBaleType(e.target.value)) set("baleType")(e.target.value);
-                    touch("baleType")();
-                  }}
+                  onChange={touch("baleType")}
                   className="size-5 accent-emerald-700"
                 />
                 {type}
@@ -144,8 +159,6 @@ function DeliveryRequestForm({ onReset }: { onReset: () => void }) {
           inputMode="numeric"
           pattern="[0-9]*"
           placeholder="e.g. 20"
-          value={values.bales}
-          onChange={set("bales")}
           onBlur={touch("bales")}
           error={errorFor("bales")}
         />
@@ -205,14 +218,12 @@ function TextField({
   id,
   label,
   error,
-  onChange,
   ...input
 }: {
   id: string;
   label: string;
   error?: string;
-  onChange: (value: string) => void;
-} & Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "id">) {
+} & Omit<React.InputHTMLAttributes<HTMLInputElement>, "id">) {
   const errorId = `${id}-error`;
   return (
     <div>
@@ -225,7 +236,6 @@ function TextField({
         required
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        onChange={(e) => onChange(e.target.value)}
         className={inputClass}
         {...input}
       />

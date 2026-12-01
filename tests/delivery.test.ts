@@ -3,41 +3,45 @@ import {
   findZone,
   getDeliveryQuote,
   InvalidQuoteInputError,
-  ZONE_UPPER_BOUNDS_ARE_INCLUSIVE,
+  ZIP_ROAD_MILES,
   type BaleType,
 } from "@/lib/delivery";
+import { CUSTOM_QUOTE_MESSAGE } from "@/lib/store";
 
-const ZONE1_ZIP = "34474"; // 18 miles
-const ZONE1_BOUNDARY_ZIP = "34482"; // exactly 25 miles
-const ZONE2_ZIP = "34470"; // 31 miles
-const ZONE2_BOUNDARY_ZIP = "32609"; // exactly 40 miles
-const BEYOND_ZIP = "32084"; // 95 miles
+// sample zips from the brief
+const ZIP_3_0 = "32696";
+const ZIP_25_0 = "32621";
+const ZIP_25_1 = "32669";
+const ZIP_40_0 = "34470";
+const ZIP_40_1 = "32601";
 const UNKNOWN_ZIP = "90210";
 
 const quote = (zip: string, baleType: BaleType, bales: number) =>
   getDeliveryQuote({ zip, baleType, bales });
 
+describe("zip list", () => {
+  it("has exactly the brief's sample data", () => {
+    expect(ZIP_ROAD_MILES).toEqual({
+      "32696": 3.0,
+      "32621": 25.0,
+      "32669": 25.1,
+      "34470": 40.0,
+      "32601": 40.1,
+    });
+  });
+});
+
 describe("Zone 1 ($40)", () => {
   it("qualifies at exactly 10 three-string bales", () => {
-    expect(quote(ZONE1_ZIP, "3-string", 10)).toEqual({
-      status: "ok",
-      zone: 1,
-      fee: 40,
-      miles: 18,
-    });
+    expect(quote(ZIP_3_0, "3-string", 10)).toEqual({ status: "ok", zone: 1, fee: 40, miles: 3.0 });
   });
 
   it("qualifies at exactly 15 two-string bales", () => {
-    expect(quote(ZONE1_ZIP, "2-string", 15)).toEqual({
-      status: "ok",
-      zone: 1,
-      fee: 40,
-      miles: 18,
-    });
+    expect(quote(ZIP_3_0, "2-string", 15)).toEqual({ status: "ok", zone: 1, fee: 40, miles: 3.0 });
   });
 
-  it("does not qualify at 9 three-string bales, 1 missing", () => {
-    expect(quote(ZONE1_ZIP, "3-string", 9)).toEqual({
+  it("9 three-string bales is 1 short", () => {
+    expect(quote(ZIP_3_0, "3-string", 9)).toEqual({
       status: "below_minimum",
       zone: 1,
       fee: 40,
@@ -46,8 +50,8 @@ describe("Zone 1 ($40)", () => {
     });
   });
 
-  it("does not qualify at 14 two-string bales, 1 missing", () => {
-    expect(quote(ZONE1_ZIP, "2-string", 14)).toEqual({
+  it("14 two-string bales is 1 short", () => {
+    expect(quote(ZIP_3_0, "2-string", 14)).toEqual({
       status: "below_minimum",
       zone: 1,
       fee: 40,
@@ -56,43 +60,27 @@ describe("Zone 1 ($40)", () => {
     });
   });
 
-  it("reports the full shortfall for a single bale", () => {
-    expect(quote(ZONE1_ZIP, "2-string", 1)).toMatchObject({
-      status: "below_minimum",
-      missing: 14,
-    });
+  it("1 bale reports the full shortfall", () => {
+    expect(quote(ZIP_3_0, "2-string", 1)).toMatchObject({ status: "below_minimum", missing: 14 });
   });
 
-  it("applies the minimum to the chosen bale type only", () => {
-    expect(quote(ZONE1_ZIP, "3-string", 12).status).toBe("ok");
-    expect(quote(ZONE1_ZIP, "2-string", 12)).toMatchObject({
-      status: "below_minimum",
-      missing: 3,
-    });
+  it("only counts the bale type picked", () => {
+    expect(quote(ZIP_3_0, "3-string", 12).status).toBe("ok");
+    expect(quote(ZIP_3_0, "2-string", 12)).toMatchObject({ status: "below_minimum", missing: 3 });
   });
 });
 
 describe("Zone 2 ($55)", () => {
   it("qualifies at exactly 25 three-string bales", () => {
-    expect(quote(ZONE2_ZIP, "3-string", 25)).toEqual({
-      status: "ok",
-      zone: 2,
-      fee: 55,
-      miles: 31,
-    });
+    expect(quote(ZIP_25_1, "3-string", 25)).toEqual({ status: "ok", zone: 2, fee: 55, miles: 25.1 });
   });
 
   it("qualifies at exactly 40 two-string bales", () => {
-    expect(quote(ZONE2_ZIP, "2-string", 40)).toEqual({
-      status: "ok",
-      zone: 2,
-      fee: 55,
-      miles: 31,
-    });
+    expect(quote(ZIP_25_1, "2-string", 40)).toEqual({ status: "ok", zone: 2, fee: 55, miles: 25.1 });
   });
 
-  it("does not qualify at 24 three-string bales, 1 missing", () => {
-    expect(quote(ZONE2_ZIP, "3-string", 24)).toEqual({
+  it("24 three-string bales is 1 short", () => {
+    expect(quote(ZIP_25_1, "3-string", 24)).toEqual({
       status: "below_minimum",
       zone: 2,
       fee: 55,
@@ -101,8 +89,8 @@ describe("Zone 2 ($55)", () => {
     });
   });
 
-  it("does not qualify at 39 two-string bales, 1 missing", () => {
-    expect(quote(ZONE2_ZIP, "2-string", 39)).toEqual({
+  it("39 two-string bales is 1 short", () => {
+    expect(quote(ZIP_25_1, "2-string", 39)).toEqual({
       status: "below_minimum",
       zone: 2,
       fee: 55,
@@ -112,78 +100,76 @@ describe("Zone 2 ($55)", () => {
   });
 });
 
-describe("zone boundaries (decision pending client confirmation)", () => {
-  it("uses inclusive upper bounds", () => {
-    expect(ZONE_UPPER_BOUNDS_ARE_INCLUSIVE).toBe(true);
+describe("boundaries", () => {
+  it("25.0 miles is zone 1", () => {
+    expect(quote(ZIP_25_0, "3-string", 10)).toEqual({ status: "ok", zone: 1, fee: 40, miles: 25.0 });
   });
 
-  it("puts exactly 25.0 miles in Zone 1", () => {
-    expect(findZone(25)?.zone).toBe(1);
-    expect(quote(ZONE1_BOUNDARY_ZIP, "3-string", 10)).toEqual({
-      status: "ok",
-      zone: 1,
-      fee: 40,
-      miles: 25,
-    });
+  it("25.1 miles is zone 2", () => {
+    expect(quote(ZIP_25_1, "3-string", 25)).toMatchObject({ status: "ok", zone: 2, fee: 55 });
+    // zone 1 minimum isn't enough anymore
+    expect(quote(ZIP_25_1, "3-string", 10)).toMatchObject({ status: "below_minimum", zone: 2, missing: 15 });
   });
 
-  it("puts just over 25 miles in Zone 2", () => {
+  it("40.0 miles is zone 2", () => {
+    expect(quote(ZIP_40_0, "3-string", 25)).toEqual({ status: "ok", zone: 2, fee: 55, miles: 40.0 });
+  });
+
+  it("40.1 miles is a custom quote", () => {
+    expect(quote(ZIP_40_1, "3-string", 25)).toEqual({ status: "custom_quote", miles: 40.1 });
+  });
+
+  it("findZone handles the edges", () => {
+    expect(findZone(0)?.zone).toBe(1);
+    expect(findZone(25.0)?.zone).toBe(1);
     expect(findZone(25.1)?.zone).toBe(2);
-  });
-
-  it("puts exactly 40.0 miles in Zone 2", () => {
-    expect(findZone(40)?.zone).toBe(2);
-    expect(quote(ZONE2_BOUNDARY_ZIP, "3-string", 25)).toEqual({
-      status: "ok",
-      zone: 2,
-      fee: 55,
-      miles: 40,
-    });
-  });
-
-  it("treats just over 40 miles as beyond the delivery zones", () => {
+    expect(findZone(40.0)?.zone).toBe(2);
     expect(findZone(40.1)).toBeNull();
   });
+});
 
-  it("puts 0 miles in Zone 1", () => {
-    expect(findZone(0)?.zone).toBe(1);
+describe("custom quote", () => {
+  it("has no fee or minimum, whatever the bale count", () => {
+    expect(quote(ZIP_40_1, "3-string", 1)).toEqual({ status: "custom_quote", miles: 40.1 });
+    expect(quote(ZIP_40_1, "2-string", 500)).toEqual({ status: "custom_quote", miles: 40.1 });
+  });
+
+  it("message matches the brief exactly", () => {
+    expect(CUSTOM_QUOTE_MESSAGE).toBe("Call for a custom quote: (352) 528-1255");
   });
 });
 
-describe("beyond 40 miles", () => {
-  it("returns a custom quote with no fee, whatever the bale count", () => {
-    expect(quote(BEYOND_ZIP, "3-string", 1)).toEqual({ status: "custom_quote", miles: 95 });
-    expect(quote(BEYOND_ZIP, "2-string", 500)).toEqual({ status: "custom_quote", miles: 95 });
-  });
-});
-
-describe("unknown ZIP", () => {
-  it("returns unknown_zip instead of guessing a zone", () => {
+describe("unknown zip", () => {
+  it("returns unknown_zip, no guessing", () => {
     expect(quote(UNKNOWN_ZIP, "3-string", 100)).toEqual({ status: "unknown_zip" });
   });
+
+  it("old zips that aren't in the brief are unknown", () => {
+    expect(quote("34474", "3-string", 10)).toEqual({ status: "unknown_zip" });
+  });
 });
 
-describe("invalid input is rejected", () => {
+describe("bad input throws", () => {
   const cases: Array<[string, Parameters<typeof getDeliveryQuote>[0]]> = [
-    ["0 bales", { zip: ZONE1_ZIP, baleType: "3-string", bales: 0 }],
-    ["negative bales", { zip: ZONE1_ZIP, baleType: "3-string", bales: -5 }],
-    ["fractional bales", { zip: ZONE1_ZIP, baleType: "3-string", bales: 10.5 }],
-    ["NaN bales", { zip: ZONE1_ZIP, baleType: "3-string", bales: Number.NaN }],
-    ["4-digit ZIP", { zip: "3447", baleType: "3-string", bales: 10 }],
-    ["6-digit ZIP", { zip: "344740", baleType: "3-string", bales: 10 }],
-    ["ZIP+4", { zip: "34474-1234", baleType: "3-string", bales: 10 }],
-    ["letters in ZIP", { zip: "3447a", baleType: "3-string", bales: 10 }],
-    ["empty ZIP", { zip: "", baleType: "3-string", bales: 10 }],
-    ["unknown bale type", { zip: ZONE1_ZIP, baleType: "4-string" as BaleType, bales: 10 }],
+    ["0 bales", { zip: ZIP_3_0, baleType: "3-string", bales: 0 }],
+    ["negative bales", { zip: ZIP_3_0, baleType: "3-string", bales: -5 }],
+    ["fractional bales", { zip: ZIP_3_0, baleType: "3-string", bales: 10.5 }],
+    ["NaN bales", { zip: ZIP_3_0, baleType: "3-string", bales: Number.NaN }],
+    ["4-digit zip", { zip: "3269", baleType: "3-string", bales: 10 }],
+    ["6-digit zip", { zip: "326960", baleType: "3-string", bales: 10 }],
+    ["zip+4", { zip: "32696-1234", baleType: "3-string", bales: 10 }],
+    ["letters in zip", { zip: "3269a", baleType: "3-string", bales: 10 }],
+    ["empty zip", { zip: "", baleType: "3-string", bales: 10 }],
+    ["unknown bale type", { zip: ZIP_3_0, baleType: "4-string" as BaleType, bales: 10 }],
   ];
 
-  it.each(cases)("throws InvalidQuoteInputError for %s", (_label, input) => {
+  it.each(cases)("%s", (_label, input) => {
     expect(() => getDeliveryQuote(input)).toThrow(InvalidQuoteInputError);
   });
 
-  it("names the offending field", () => {
+  it("says which field is wrong", () => {
     try {
-      getDeliveryQuote({ zip: ZONE1_ZIP, baleType: "3-string", bales: 0 });
+      getDeliveryQuote({ zip: ZIP_3_0, baleType: "3-string", bales: 0 });
       expect.unreachable();
     } catch (error) {
       expect((error as InvalidQuoteInputError).field).toBe("bales");
@@ -192,8 +178,8 @@ describe("invalid input is rejected", () => {
 });
 
 describe("money", () => {
-  it("returns whole-dollar integer fees", () => {
-    for (const zip of [ZONE1_ZIP, ZONE2_ZIP]) {
+  it("fees are whole dollars", () => {
+    for (const zip of [ZIP_3_0, ZIP_40_0]) {
       const result = quote(zip, "3-string", 100);
       expect(result.status).toBe("ok");
       if (result.status === "ok") expect(Number.isInteger(result.fee)).toBe(true);

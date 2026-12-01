@@ -1,5 +1,5 @@
 import type { BaleType, QuoteResult as Quote } from "@/lib/delivery";
-import { formatDollars, STORE_PHONE_DISPLAY, STORE_PHONE_TEL } from "@/lib/store";
+import { CUSTOM_QUOTE_MESSAGE, formatDollars, STORE_PHONE_DISPLAY, STORE_PHONE_TEL } from "@/lib/store";
 
 function StoreCallLink() {
   return (
@@ -67,10 +67,14 @@ export function QuoteResult({
     case "custom_quote":
       return (
         <Panel tone="info">
-          <p className="font-semibold">Call for a custom quote.</p>
+          <p className="font-semibold">
+            <a href={`tel:${STORE_PHONE_TEL}`} className="underline underline-offset-2">
+              {CUSTOM_QUOTE_MESSAGE}
+            </a>
+          </p>
           <p className="mt-1">
-            Your ZIP code is outside our standard delivery zones (over 40 road miles). Call the
-            store at <StoreCallLink />, or send this request and we&apos;ll call you.
+            You&apos;re over 40 road miles from the store. You can also send this request and
+            we&apos;ll call you.
           </p>
         </Panel>
       );
@@ -78,11 +82,11 @@ export function QuoteResult({
     case "unknown_zip":
       return (
         <Panel tone="info">
-          <p className="font-semibold">We don&apos;t have ZIP code {zip} on file yet.</p>
-          <p className="mt-1">
-            Please call the store at <StoreCallLink /> to confirm your delivery zone, or send this
-            request and we&apos;ll call you.
+          <p className="font-semibold">
+            We don&apos;t have ZIP code {zip} in our delivery list. Please call for a quote:{" "}
+            <StoreCallLink />
           </p>
+          <p className="mt-1">You can also send this request and we&apos;ll call you.</p>
         </Panel>
       );
   }

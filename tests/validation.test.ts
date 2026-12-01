@@ -11,7 +11,7 @@ import {
 const valid: RawDeliveryRequest = {
   name: "  Jane Rider ",
   phone: "(352) 528-1255",
-  zip: "34474",
+  zip: "32696",
   baleType: "3-string",
   bales: "10",
 };
@@ -23,7 +23,7 @@ describe("validateDeliveryRequest", () => {
       data: {
         name: "Jane Rider",
         phone: "3525281255",
-        zip: "34474",
+        zip: "32696",
         baleType: "3-string",
         bales: 10,
       },
@@ -104,13 +104,13 @@ describe("normalizeUsPhone", () => {
 describe("quoteFromPartialInput", () => {
   it("returns null until ZIP, bale type and bales are all valid", () => {
     expect(quoteFromPartialInput({ zip: "344", baleType: "3-string", bales: "10" })).toBeNull();
-    expect(quoteFromPartialInput({ zip: "34474", baleType: undefined, bales: "10" })).toBeNull();
-    expect(quoteFromPartialInput({ zip: "34474", baleType: "3-string", bales: "" })).toBeNull();
-    expect(quoteFromPartialInput({ zip: "34474", baleType: "3-string", bales: "0" })).toBeNull();
+    expect(quoteFromPartialInput({ zip: "32696", baleType: undefined, bales: "10" })).toBeNull();
+    expect(quoteFromPartialInput({ zip: "32696", baleType: "3-string", bales: "" })).toBeNull();
+    expect(quoteFromPartialInput({ zip: "32696", baleType: "3-string", bales: "0" })).toBeNull();
   });
 
   it("returns the rules-module quote once input is complete", () => {
-    expect(quoteFromPartialInput({ zip: "34474", baleType: "3-string", bales: "9" })).toEqual({
+    expect(quoteFromPartialInput({ zip: "32696", baleType: "3-string", bales: "9" })).toEqual({
       status: "below_minimum",
       zone: 1,
       fee: 40,

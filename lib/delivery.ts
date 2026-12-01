@@ -6,7 +6,7 @@ export type BaleType = (typeof BALE_TYPES)[number];
 
 export type ZoneNumber = 1 | 2;
 
-// 25.0 mi = zone 1, 40.0 mi = zone 2. Waiting on the client to confirm.
+// 25.0 mi = zone 1, 40.0 mi = zone 2 (inclusive, per the brief).
 export const ZONE_UPPER_BOUNDS_ARE_INCLUSIVE = true;
 
 export interface ZoneRule {
@@ -21,13 +21,13 @@ export const ZONES: readonly ZoneRule[] = [
   { zone: 2, maxMiles: 40, fee: 55, minimumBales: { "3-string": 25, "2-string": 40 } },
 ];
 
-// Real ZIPs from the client's page, but the miles are made up (INVENTED).
+// Sample data from the test brief, not real distances.
 export const ZIP_ROAD_MILES: Readonly<Record<string, number>> = {
-  "34474": 18, // Ocala, $40 zip
-  "34482": 25, // Ocala, $40 zip - boundary
-  "34470": 31, // Ocala, $55 zip
-  "32609": 40, // Gainesville, $55 zip - boundary
-  "32084": 95, // St. Augustine, too far
+  "32696": 3.0,
+  "32621": 25.0,
+  "32669": 25.1,
+  "34470": 40.0,
+  "32601": 40.1,
 };
 
 export interface QuoteInput {

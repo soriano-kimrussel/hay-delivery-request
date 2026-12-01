@@ -19,7 +19,7 @@ function form(fields: Record<string, string>) {
 const VALID = {
   name: "Jane Rider",
   phone: "(352) 528-1255",
-  zip: "34474",
+  zip: "32696",
   baleType: "3-string",
   bales: "10",
 };
@@ -40,7 +40,7 @@ describe("submitDeliveryRequest", () => {
     expect(insert).toHaveBeenCalledWith({
       name: "Jane Rider",
       phone: "3525281255",
-      zip: "34474",
+      zip: "32696",
       bale_type: "3-string",
       bales: 10,
       zone: 1,
@@ -56,7 +56,7 @@ describe("submitDeliveryRequest", () => {
   });
 
   it.each([
-    ["custom_quote", "32084"],
+    ["custom_quote", "32601"],
     ["unknown_zip", "90210"],
   ])("saves %s as a call-back with no zone or fee", async (status, zip) => {
     const state = await submitDeliveryRequest({ status: "idle" }, form({ ...VALID, zip }));

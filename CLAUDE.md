@@ -1,40 +1,40 @@
 # CLAUDE.md
 
-Hay delivery request form for Farmers Direct Hay and Feed. Customer types name, phone, zip, bale type and how many bales. They see the delivery fee right away, and the request gets saved to Supabase so the store can call them back.
+Hay delivery request form for Farmers Direct Hay and Feed (test project). Customer enters name, phone, zip, bale type and how many bales, sees the fee right away, and the request is saved to Supabase so the store can call back.
 
-Stack: Next.js 16 (app router, server actions), TypeScript, Tailwind, Supabase, Vitest.
+Next.js 16 (app router, server actions), TypeScript, Tailwind, Supabase, Vitest.
 
 ## Delivery rules
 
-From https://farmersdirecthay.com/delivery
+From the test brief.
 
-- Distance is road miles from the store, from a hardcoded zip list in `lib/delivery.ts`. No map API.
-- Zone 1: 0-25 miles, $40. Min 10 three-string or 15 two-string bales.
-- Zone 2: over 25 up to 40 miles, $55. Min 25 three-string or 40 two-string bales.
-- Over 40 miles: no fee, "call for a custom quote".
-- Unknown zip: don't guess, ask them to call the store.
-- Under the minimum: show how many more bales they need, and mention store pickup has no minimum. These don't get saved.
-- Minimum is for the one bale type they picked.
+- Zone 1: 0 up to and including 25.0 miles, $40. Min 10 three-string or 15 two-string.
+- Zone 2: over 25.0 up to and including 40.0, $55. Min 25 three-string or 40 two-string.
+- Over 40.0: no fee, show exactly "Call for a custom quote: (352) 528-1255".
+- Unknown zip: don't guess, tell them to call for a quote.
+- Under the min: say how many more bales, mention pickup has no min. Not saved.
+- Min is for the one bale type they picked, don't mix.
+- Boundaries live in one constant, `ZONE_UPPER_BOUNDS_ARE_INCLUSIVE`. Don't hardcode `<=` anywhere else.
 
-Boundary: exactly 25 miles is zone 1, exactly 40 is zone 2. It's one constant, `ZONE_UPPER_BOUNDS_ARE_INCLUSIVE`. Still waiting on the client to confirm, so don't hardcode `<=` anywhere else.
+Zip list is the brief's sample data, exactly these 5, not real distances:
+32696 = 3.0, 32621 = 25.0, 32669 = 25.1, 34470 = 40.0, 32601 = 40.1
 
-The zips are real but the miles are made up. Don't treat them as real distances.
+## Supabase
 
-## Supabase / RLS
-
-- `delivery_requests` has RLS on.
-- anon can only insert. No select, so never call `.select()` after the insert, it will fail.
-- Staff can read. Staff = logged in user with `app_metadata.role = 'staff'`. Don't use `user_metadata`, users can edit that themselves.
+- RLS is on. **Never turn RLS off** to make something work. Find the role or policy that's blocking it and fix that.
+- anon can only insert, so no `.select()` after the insert.
+- Staff can read: logged in user with `app_metadata.role = 'staff'`. Not `user_metadata`, users can edit that.
 - Nobody can update or delete.
-- The fees are also in a check constraint in the migration. If fees change, change both.
+- Fees are in a check constraint in the migration too. Change both if they change.
 
-## Rules for the code
+## Code rules
 
-- `lib/delivery.ts` and `lib/validation.ts` stay pure. No React, Next or Supabase in there.
-- Always recalculate the fee on the server. Don't trust anything the browser sends.
-- Money is whole dollars as integers. No floats.
-- If you change a rule, update the tests too.
-- Only the anon key. No service role key in the app. Don't read or print `.env` files.
+- `lib/delivery.ts` and `lib/validation.ts` stay pure, no React / Next / Supabase.
+- Recalculate the fee on the server. Don't trust the browser.
+- Money is whole dollars, integers. Miles can be decimals.
+- Change a rule, change the tests. Keep 25.0 / 25.1 / 40.0 / 40.1 covered.
+- The form inputs are uncontrolled, values get read from the form. Don't switch back to controlled inputs, text typed before JS loads gets lost.
+- Anon key only. No service role key. Don't read or print `.env` files.
 
 ## Commands
 
@@ -45,4 +45,4 @@ npm run typecheck
 npm run lint
 ```
 
-Run test, typecheck and lint before you call something done.
+Run test, typecheck and lint before calling it done.
